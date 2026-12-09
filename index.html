@@ -69,6 +69,9 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
 .boothGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}
 .boothGrid button{font-size:26px;font-weight:800;padding:28px 0}
 .note{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs button{padding:10px 8px;background:var(--panel);color:var(--muted)}
+.tabs button.on{background:#2f6bff;color:#fff}
 .status{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--ok)}
 </style>
 </head>
@@ -142,11 +145,26 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
       <button id="btnRosterPaste" style="margin-top:8px">Paste list (copy from Excel)</button>
       <button id="btnRosterClear" class="danger" style="margin-top:8px">Remove list</button>
     </div>
+    <div class="field"><button id="btnReview" class="primary">Review scanned list</button></div>
     <div class="field"><button id="testQR">Show what the last scanned QR contained</button>
       <div class="note" id="lastRaw">Nothing scanned yet.</div></div>
     <div class="field"><button class="danger" id="btnReset">Clear this booth's data…</button></div>
     <p class="note">Tip: export the CSV before and after the event as a backup. Data lives only on this phone.</p>
   </div>
+</div>
+
+<!-- review -->
+<div class="sheet hidden" id="reviewSheet">
+  <div class="sheetHead"><h2 id="revTitle">Review</h2><button id="revClose">Close</button></div>
+  <div style="padding:12px 16px 0">
+    <div class="tabs" id="revTabs">
+      <button id="tabScanned" class="on">Scanned</button>
+      <button id="tabLeft">Not yet scanned</button>
+    </div>
+    <input id="revSearch" placeholder="Search name or ID" autocomplete="off" style="width:100%;margin-top:10px">
+    <div class="note" id="revCount"></div>
+  </div>
+  <div class="sheetBody" id="revBody"></div>
 </div>
 
 <!-- roster paste -->
@@ -10505,6 +10523,49 @@ $("setClose").onclick = ()=>{
   }
   close("setSheet");
 };
+/* ---------- review list (read only) ---------- */
+let revTab = "scanned";
+function renderReview(){
+  const q = $("revSearch").value.trim().toUpperCase();
+  const log = getLog();
+  const body = $("revBody"); body.innerHTML = "";
+  const hasRoster = rosterSize() > 0;
+  $("tabLeft").classList.toggle("hidden", !hasRoster);
+  $("revTabs").style.gridTemplateColumns = hasRoster ? "1fr 1fr" : "1fr";
+  if(!hasRoster) revTab = "scanned";
+  $("tabScanned").classList.toggle("on", revTab==="scanned");
+  $("tabLeft").classList.toggle("on", revTab==="left");
+  $("revTitle").textContent = "Booth "+booth+" review";
+  let items;
+  if(revTab==="scanned"){
+    items = log.slice().reverse().map(e=>({id:e.id,name:e.name,sub:fmtFull(e.ts)+(e.src==="manual"?" (typed)":"")}));
+  } else {
+    const used = new Set(log.map(e=>norm(e.id)));
+    items = Object.keys(roster).filter(k=>!used.has(k)).map(k=>({id:roster[k].id,name:roster[k].name,sub:"Not scanned"}))
+      .sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  }
+  const total = items.length;
+  if(q) items = items.filter(i=>(i.id+" "+i.name).toUpperCase().includes(q));
+  const of = hasRoster ? " of "+rosterSize()+" employees" : "";
+  $("revCount").textContent = revTab==="scanned"
+    ? log.length+" scanned"+of+(q? " · showing "+items.length : "")
+    : total+" not yet scanned"+(q? " · showing "+items.length : "");
+  if(!items.length){ body.innerHTML = '<div class="empty">'+(q?"No matches.":(revTab==="scanned"?"No scans yet at this booth.":"Everyone on the list has been scanned."))+'</div>'; return; }
+  items.forEach((it,i)=>{
+    const row = document.createElement("div"); row.className="row";
+    const l = document.createElement("div");
+    l.innerHTML = '<div class="n"></div><div class="t"></div>';
+    l.children[0].textContent = (it.name? it.name+" · ":"")+it.id;
+    l.children[1].textContent = it.sub;
+    row.append(l); body.append(row);
+  });
+}
+$("btnReview").onclick = ()=>{ revTab="scanned"; $("revSearch").value=""; renderReview(); open("reviewSheet"); };
+$("revClose").onclick = ()=>close("reviewSheet");
+$("tabScanned").onclick = ()=>{ revTab="scanned"; renderReview(); };
+$("tabLeft").onclick = ()=>{ revTab="left"; renderReview(); };
+$("revSearch").oninput = renderReview;
+
 $("btnRosterFile").onclick = ()=>$("rosterFile").click();
 $("rosterFile").onchange = e=>{
   const f = e.target.files[0]; if(!f) return;
