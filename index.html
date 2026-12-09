@@ -139,7 +139,7 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
       </select></div>
     <p class="note">The app splits the QR text on a comma, pipe, semicolon, tab or new line. JSON like {"id":"10234","name":"Ana Cruz"} also works.</p>
     <div class="field"><label>Master list of employees</label>
-      <div class="note" id="rosterInfo">No list loaded. Any ID will be accepted.</div>
+      <div class="note" id="rosterInfo">No list loaded. Scanning is blocked until you load one.</div>
       <input type="file" id="rosterFile" accept=".csv,.txt,text/csv,text/plain" class="hidden">
       <button id="btnRosterFile">Load list from a CSV file</button>
       <button id="btnRosterPaste" style="margin-top:8px">Paste list (copy from Excel)</button>
@@ -10347,20 +10347,24 @@ function saveRoster(r){
 }
 function renderRosterInfo(){
   const n = rosterSize();
-  $("rosterInfo").textContent = n ? (n+" employees loaded. Unknown IDs will be rejected.") : "No list loaded. Any ID will be accepted.";
+  $("rosterInfo").textContent = n ? (n+" employees loaded. Only these IDs can be marked valid.") : "No list loaded. Scanning is blocked until you load one.";
 }
 
 /* ---------- core check ---------- */
 function useCode(emp, source){
-  if(rosterSize()){
-    const m = roster[norm(emp.id)];
-    if(!m){
-      beep(false); vibrate([200,100,200]);
-      showResult("warn","NOT ON LIST", emp.name||"", "ID "+emp.id+" is not in the master list");
-      return;
-    }
-    if(!emp.name) emp.name = m.name;
+  // The employee ID is the only key. Names in the QR are ignored; the master list name is used.
+  if(!rosterSize()){
+    beep(false); vibrate([200,100,200]);
+    showResult("warn","NO MASTER LIST","", "Load the master list in Settings before scanning.");
+    return;
   }
+  const m = roster[norm(emp.id)];
+  if(!m){
+    beep(false); vibrate([200,100,200]);
+    showResult("warn","NOT ON LIST","", "ID "+emp.id+" is not in the master list");
+    return;
+  }
+  emp = {id:m.id, name:m.name};
   const log = getLog();
   const hit = log.find(e=>norm(e.id)===norm(emp.id));
   if(hit){
