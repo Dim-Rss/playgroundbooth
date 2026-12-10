@@ -23,42 +23,31 @@ body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(s
 button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--panel);padding:14px 16px;font-weight:600}
 button:active{opacity:.75}
 .hidden{display:none!important}
-
-/* header */
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:12px}
 .booth{font-size:22px;font-weight:800;letter-spacing:.2px}
 .count{font-size:15px;color:var(--muted);text-align:right}
 .count b{font-size:22px;color:var(--text)}
-
-/* camera */
 .cam{position:relative;flex:1;min-height:0;margin:0 12px;border-radius:18px;overflow:hidden;background:#000}
 video{width:100%;height:100%;object-fit:cover}
 .frame{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .frame i{width:64%;aspect-ratio:1;border:3px solid rgba(255,255,255,.85);border-radius:22px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 .camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);line-height:1.4}
-
-/* bottom bar */
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
 nav button{padding:16px 8px}
-
-/* result overlay */
-#result{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  text-align:center;padding:32px;gap:10px}
+#result{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;gap:10px}
 #result.ok{background:var(--ok);color:var(--ok-ink)}
 #result.bad{background:var(--bad);color:var(--bad-ink)}
 #result.warn{background:var(--warn);color:#2b1a00}
-#result .big{font-size:clamp(40px,13vw,72px);font-weight:900;line-height:1}
+#result .big{font-size:clamp(36px,12vw,68px);font-weight:900;line-height:1}
 #result .who{font-size:28px;font-weight:700;margin-top:12px;word-break:break-word}
-#result .sub{font-size:18px;opacity:.85}
+#result .sub{font-size:18px;opacity:.85;word-break:break-word}
 #result .tap{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:15px;opacity:.7}
-
-/* sheets */
 .sheet{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .sheet h2{margin:0;font-size:20px}
 .sheetHead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
 .sheetBody{flex:1;overflow:auto;padding:12px 16px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
-.row .n{font-weight:700}.row .t{color:var(--muted);font-size:14px}
+.row .n{font-weight:700;word-break:break-word}.row .t{color:var(--muted);font-size:14px;word-break:break-word}
 .row button{padding:8px 12px;font-size:14px;background:#2a3340}
 .empty{color:var(--muted);padding:24px 0;text-align:center}
 .field{display:flex;flex-direction:column;gap:6px;margin:14px 0}
@@ -96,7 +85,7 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
 
 <canvas id="canvas" class="hidden"></canvas>
 
-<!-- first run / booth picker -->
+<!-- booth picker -->
 <div class="sheet hidden" id="pickSheet">
   <div class="sheetHead"><h2>Which booth is this phone?</h2></div>
   <div class="sheetBody">
@@ -117,11 +106,10 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
 
 <!-- manual -->
 <div class="sheet hidden" id="manualSheet">
-  <div class="sheetHead"><h2>Type employee ID</h2><button id="manualClose">Close</button></div>
+  <div class="sheetHead"><h2>Type ID or email</h2><button id="manualClose">Close</button></div>
   <div class="sheetBody">
-    <p class="note">Use this if a QR code won't scan.</p>
-    <div class="field"><label for="manId">Employee ID</label><input id="manId" autocomplete="off" autocapitalize="characters"></div>
-    <div class="field"><label for="manName">Name (optional)</label><input id="manName" autocomplete="off"></div>
+    <p class="note">Use this if a QR code won't scan. Type the employee ID or the email address from the master list.</p>
+    <div class="field"><label for="manId">Employee ID or email</label><input id="manId" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
     <button class="primary" id="manGo" style="width:100%">Check and use</button>
   </div>
 </div>
@@ -132,25 +120,19 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
   <div class="sheetBody">
     <div class="field"><label for="boothSel">This phone is</label>
       <select id="boothSel"></select></div>
-    <div class="field"><label for="idPos">QR code layout</label>
-      <select id="idPos">
-        <option value="first">ID first, then name (e.g. 10234, Ana Cruz)</option>
-        <option value="last">Name first, then ID (e.g. Ana Cruz, 10234)</option>
-      </select></div>
-    <p class="note">The app splits the QR text on a comma, pipe, semicolon, tab or new line. JSON like {"id":"10234","name":"Ana Cruz"} also works.</p>
+    <div class="field"><button id="btnReview" class="primary">Review scanned list</button></div>
     <div class="field"><label>Master list of employees</label>
-      <div class="note" id="rosterInfo">No list loaded. Scanning is blocked until you load one.</div>
-      <input type="file" id="rosterFile" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+      <div class="note" id="rosterInfo"></div>
       <button id="btnRosterView" style="margin-bottom:8px">View master list</button>
+      <input type="file" id="rosterFile" accept=".csv,.txt,text/csv,text/plain" class="hidden">
       <button id="btnRosterFile">Load list from a CSV file</button>
       <button id="btnRosterPaste" style="margin-top:8px">Paste list (copy from Excel)</button>
       <button id="btnRosterClear" class="danger" style="margin-top:8px">Remove list</button>
     </div>
-    <div class="field"><button id="btnReview" class="primary">Review scanned list</button></div>
     <div class="field"><button id="testQR">Show what the last scanned QR contained</button>
-      <div class="note" id="lastRaw">Nothing scanned yet.</div></div>
+      <div class="note" id="lastRaw" style="white-space:pre-line">Nothing scanned yet.</div></div>
     <div class="field"><button class="danger" id="btnReset">Clear this booth's data…</button></div>
-    <p class="note">Tip: export the CSV before and after the event as a backup. Data lives only on this phone.</p>
+    <p class="note">The QR code must contain the employee's email address. Tip: export the CSV before and after the event as a backup. Data lives only on this phone.</p>
   </div>
 </div>
 
@@ -162,7 +144,7 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
       <button id="tabScanned" class="on">Scanned</button>
       <button id="tabLeft">Not yet scanned</button>
     </div>
-    <input id="revSearch" placeholder="Search name or ID" autocomplete="off" style="width:100%;margin-top:10px">
+    <input id="revSearch" placeholder="Search name, ID or email" autocomplete="off" style="width:100%;margin-top:10px">
     <div class="note" id="revCount"></div>
   </div>
   <div class="sheetBody" id="revBody"></div>
@@ -172,7 +154,7 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
 <div class="sheet hidden" id="rosterSheet">
   <div class="sheetHead"><h2>Master list</h2><button id="rosterClose">Close</button></div>
   <div style="padding:12px 16px 0">
-    <input id="rosterSearch" placeholder="Search name or ID" autocomplete="off" style="width:100%">
+    <input id="rosterSearch" placeholder="Search name, ID or email" autocomplete="off" style="width:100%">
     <div class="note" id="rosterCount"></div>
   </div>
   <div class="sheetBody" id="rosterBody"></div>
@@ -182,13 +164,12 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
 <div class="sheet hidden" id="pasteSheet">
   <div class="sheetHead"><h2>Paste master list</h2><button id="pasteClose">Cancel</button></div>
   <div class="sheetBody">
-    <p class="note">In Excel, select the Employee ID column and the Name column (ID first), copy, and paste below. One employee per line.</p>
-    <div class="field"><textarea id="pasteBox" rows="12" style="font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px" placeholder="10234&#9;Ana Cruz&#10;10235&#9;Ben Reyes"></textarea></div>
+    <p class="note">In Excel, select the <b>Email</b>, <b>Name</b> and <b>Colleague employee ID</b> columns including the header row, copy, and paste below. The whole sheet also works.</p>
+    <div class="field"><textarea id="pasteBox" rows="12" style="font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px"></textarea></div>
     <button class="primary" id="pasteGo" style="width:100%">Save list</button>
   </div>
 </div>
 
-<!-- result -->
 <div id="result" class="hidden"></div>
 
 <script>
@@ -10303,91 +10284,127 @@ const store = {
 };
 
 let booth = store.get("booth", null);
-let roster = store.get("roster", {}); // normId -> {id,name}
-let idPos = store.get("idPos", "first");
+let roster = store.get("roster2", {}); // email(lowercase) -> {email,name,empId}
 let paused = false, lastCode = "", lastSeen = 0, dismissTimer = null, lastRawText = "";
 
-const logKey = () => "log_booth_" + booth;
+const logKey = () => "log2_booth_" + booth;
 const getLog = () => store.get(logKey(), []);
 const setLog = l => store.set(logKey(), l);
 
 function fmtTime(ts){ return new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
-function fmtFull(ts){ const d=new Date(ts); return d.toLocaleDateString()+" "+fmtTime(ts); }
+function fmtFull(ts){ return new Date(ts).toLocaleDateString()+" "+fmtTime(ts); }
 
-/* ---------- parse QR text ---------- */
-function parseCode(raw){
-  raw = (raw||"").trim();
-  if(!raw) return null;
-  try{
-    const j = JSON.parse(raw);
-    if(j && typeof j === "object"){
-      const keys = Object.keys(j);
-      const idk = keys.find(k=>/^(emp.?id|employee.?id|id|empno|emp.?no)$/i.test(k));
-      const nmk = keys.find(k=>/name/i.test(k));
-      if(idk) return {id:String(j[idk]).trim().toUpperCase(), name: nmk? String(j[nmk]).trim():""};
-    }
-  }catch(e){}
-  const parts = raw.split(/[,|;\t\r\n]+/).map(s=>s.trim()).filter(Boolean);
-  if(parts.length===0) return null;
-  if(parts.length===1) return {id:parts[0].toUpperCase(), name:""};
-  if(idPos==="last") return {id:parts[parts.length-1].toUpperCase(), name:parts.slice(0,-1).join(", ")};
-  return {id:parts[0].toUpperCase(), name:parts.slice(1).join(", ")};
-}
-
-/* ---------- master list ---------- */
+/* ---------- master list parsing ---------- */
 function norm(s){ s = String(s||"").trim().toUpperCase(); return /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/,"") : s; }
 function rosterSize(){ return Object.keys(roster).length; }
-function parseRosterText(text){
-  const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-  if(lines.length && /^"?(emp(loyee)?[\s_.-]*(id|no|number|#)|id|staff)/i.test(lines[0])) lines.shift();
-  const out = {};
-  lines.forEach(l=>{
-    const parts = l.split(/\t|,|;|\|/).map(s=>s.replace(/^"|"$/g,"").trim()).filter((s,i)=>s!==""||i>0);
-    const id = (parts[0]||"").trim();
-    if(!id) return;
-    out[norm(id)] = {id:id.toUpperCase(), name:parts.slice(1).filter(Boolean).join(" ")};
-  });
-  return out;
+
+function parseDelimited(text){
+  const delim = text.indexOf("\t") > -1 ? "\t" : ",";
+  const rows = []; let row = [], cur = "", inQ = false;
+  for(let i=0;i<text.length;i++){
+    const ch = text[i];
+    if(inQ){
+      if(ch === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else inQ = false; }
+      else cur += ch;
+    } else if(ch === '"' && cur === ""){ inQ = true; }
+    else if(ch === delim){ row.push(cur); cur = ""; }
+    else if(ch === "\n" || ch === "\r"){ if(ch === "\r" && text[i+1] === "\n") i++; row.push(cur); cur = ""; rows.push(row); row = []; }
+    else cur += ch;
+  }
+  row.push(cur); rows.push(row);
+  return rows;
 }
-function saveRoster(r){
-  const n = Object.keys(r).length;
-  if(!n){ alert("No employee IDs found. Put the employee ID in the first column."); return false; }
-  roster = r; store.set("roster", r); updateCount(); renderRosterInfo();
-  alert(n+" employees loaded.");
+
+function parseRoster(text){
+  const rows = parseDelimited(text).map(r=>r.map(c=>c.trim())).filter(r=>r.some(c=>c!==""));
+  const isHdr = (c,re) => c.length < 80 && !c.includes("@") && re.test(c);
+  const hi = rows.findIndex(r=>r.some(c=>isHdr(c,/e-?mail/i)));
+  const ci = {email:-1, name:-1, id:-1};
+  let data = rows;
+  if(hi >= 0){
+    const h = rows[hi];
+    ci.email = h.findIndex(c=>isHdr(c,/e-?mail/i));
+    ci.id = h.findIndex(c=>isHdr(c,/(employee|colleague|emp|staff)[\s_.-]*(id|no|number|#)/i));
+    ci.name = h.findIndex((c,i)=>i!==ci.email && i!==ci.id && isHdr(c,/name/i) && !/food|file|user/i.test(c));
+    data = rows.slice(hi+1);
+  }
+  const out = {}; let skipped = 0, dups = 0, hasId = false;
+  data.forEach(r=>{
+    let email, name = "", empId = "";
+    if(hi >= 0){
+      email = r[ci.email] || ""; name = ci.name>=0 ? (r[ci.name]||"") : ""; empId = ci.id>=0 ? (r[ci.id]||"") : "";
+    } else {
+      const ei = r.findIndex(c=>c.includes("@")); email = ei>=0 ? r[ei] : "";
+      const rest = r.filter((c,i)=>i!==ei && c);
+      const idc = rest.find(c=>/^[A-Za-z]*\d[\w-]*$/.test(c)) || "";
+      empId = idc; name = rest.filter(c=>c!==idc).join(" ");
+    }
+    email = email.trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ skipped++; return; }
+    if(out[email]){ dups++; return; }
+    out[email] = {email, name:name.trim(), empId:empId.trim()};
+    if(empId.trim()) hasId = true;
+  });
+  return {out, skipped, dups, hasId};
+}
+
+function saveRoster(res){
+  const n = Object.keys(res.out).length;
+  if(!n){ alert("No employees found. The list needs an Email column (with a header row such as Email, Name, Colleague employee ID)."); return false; }
+  roster = res.out; store.set("roster2", roster); updateCount(); renderRosterInfo();
+  let msg = n+" employees loaded.";
+  if(res.dups) msg += "\n"+res.dups+" duplicate email(s) ignored.";
+  if(res.skipped) msg += "\n"+res.skipped+" row(s) skipped (no valid email).";
+  if(!res.hasId) msg += "\nNo employee ID column found, so Type ID works with email only.";
+  alert(msg);
   return true;
 }
 function renderRosterInfo(){
   const n = rosterSize();
-  $("rosterInfo").textContent = n ? (n+" employees loaded. Only these IDs can be marked valid.") : "No list loaded. Scanning is blocked until you load one.";
+  $("rosterInfo").textContent = n ? (n+" employees loaded. Only these emails can be marked valid.") : "No list loaded. Scanning is blocked until you load one.";
+}
+
+/* ---------- lookup ---------- */
+function findByEmpId(s){
+  const k = norm(s); if(!k) return null;
+  for(const e of Object.keys(roster)){ const p = roster[e]; if(p.empId && norm(p.empId) === k) return p; }
+  return null;
+}
+function lookup(text){
+  text = (text||"").trim();
+  if(!text) return null;
+  const m = text.match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if(m){ const k = m[0].toLowerCase(); return {shown:m[0], person:roster[k]||null}; }
+  const first = text.split(/[,|;\t\r\n]+/)[0].trim();
+  return {shown:first, person:findByEmpId(first)};
 }
 
 /* ---------- core check ---------- */
-function useCode(emp, source){
-  // The employee ID is the only key. Names in the QR are ignored; the master list name is used.
+function useCode(res, source){
+  if(!res || !res.shown){ showResult("warn","UNREADABLE","","QR content not recognised"); return; }
   if(!rosterSize()){
     beep(false); vibrate([200,100,200]);
-    showResult("warn","NO MASTER LIST","", "Load the master list in Settings before scanning.");
+    showResult("warn","NO MASTER LIST","","Load the master list in Settings before scanning.");
     return;
   }
-  const m = roster[norm(emp.id)];
-  if(!m){
+  const p = res.person;
+  if(!p){
     beep(false); vibrate([200,100,200]);
-    showResult("warn","NOT ON LIST","", "ID "+emp.id+" is not in the master list");
+    showResult("warn","NOT ON LIST","", res.shown+"\nis not in the master list");
     return;
   }
-  emp = {id:m.id, name:m.name};
   const log = getLog();
-  const hit = log.find(e=>norm(e.id)===norm(emp.id));
+  const hit = log.find(e=>e.key === p.email);
+  const info = (p.empId ? "ID "+p.empId+"\n" : "") + p.email;
   if(hit){
     beep(false); vibrate([200,100,200]);
-    showResult("bad","ALREADY USED", emp.name||hit.name||"", "ID "+emp.id+"\nFirst used at "+fmtTime(hit.ts));
+    showResult("bad","ALREADY USED", p.name||p.email, info+"\nFirst used at "+fmtTime(hit.ts));
     return;
   }
-  log.push({id:emp.id,name:emp.name,ts:Date.now(),src:source});
-  setLog(log);
-  updateCount();
+  log.push({key:p.email, email:p.email, name:p.name, empId:p.empId, ts:Date.now(), src:source});
+  setLog(log); updateCount();
   beep(true); vibrate(120);
-  showResult("ok","VALID", emp.name||"", "ID "+emp.id);
+  showResult("ok","VALID", p.name||p.email, info);
 }
 
 /* ---------- result overlay ---------- */
@@ -10457,40 +10474,16 @@ function tick(now){
   const img = ctx.getImageData(0,0,w,h);
   const code = jsQR(img.data, w, h, {inversionAttempts:"dontInvert"});
   if(!code || !code.data) return;
-  // same code still in view: ignore until it leaves the frame
   if(code.data === lastCode && now - lastSeen < 1500){ lastSeen = now; return; }
   lastCode = code.data; lastSeen = now;
   lastRawText = code.data;
-  const emp = parseCode(code.data);
-  if(!emp || !emp.id){ showResult("warn","UNREADABLE","", "QR content not recognised:\n"+code.data.slice(0,80)); return; }
-  useCode(emp, "scan");
+  useCode(lookup(code.data), "scan");
 }
 
-/* ---------- UI: counts, log ---------- */
-function updateCount(){ const n=rosterSize(); $("usedCount").textContent = getLog().length + (n? " / "+n : ""); }
+/* ---------- UI ---------- */
+function updateCount(){ const n = rosterSize(); $("usedCount").textContent = getLog().length + (n ? " / "+n : ""); }
 function updateNet(){ $("netState").innerHTML = navigator.onLine ? "online" : '<span class="status"></span>offline ready'; }
 window.addEventListener("online",updateNet); window.addEventListener("offline",updateNet);
-
-function renderLog(){
-  const log = getLog().slice().reverse();
-  const body = $("logBody");
-  if(!log.length){ body.innerHTML = '<div class="empty">No scans yet at this booth.</div>'; return; }
-  body.innerHTML = "";
-  log.forEach(e=>{
-    const row = document.createElement("div"); row.className="row";
-    const l = document.createElement("div");
-    l.innerHTML = '<div class="n"></div><div class="t"></div>';
-    l.children[0].textContent = (e.name?e.name+" · ":"")+e.id;
-    l.children[1].textContent = fmtTime(e.ts)+(e.src==="manual"?" (typed)":"");
-    const b = document.createElement("button"); b.textContent="Remove";
-    b.onclick = ()=>{
-      if(confirm("Remove "+e.id+"? This person will be able to use this booth again.")){
-        setLog(getLog().filter(x=>!(x.id===e.id && x.ts===e.ts))); updateCount(); renderLog();
-      }
-    };
-    row.append(l,b); body.append(row);
-  });
-}
 
 function open(id){ $(id).classList.remove("hidden"); }
 function close(id){ $(id).classList.add("hidden"); }
@@ -10500,45 +10493,51 @@ function setBooth(n){
   updateCount();
 }
 
+function makeRow(title, sub, btn){
+  const row = document.createElement("div"); row.className = "row";
+  const l = document.createElement("div");
+  l.innerHTML = '<div class="n"></div><div class="t"></div>';
+  l.children[0].textContent = title; l.children[1].textContent = sub;
+  row.append(l); if(btn) row.append(btn);
+  return row;
+}
+const subOf = p => (p.empId ? "ID "+p.empId+" · " : "") + p.email;
+
+/* log (with remove) */
+function renderLog(){
+  const log = getLog().slice().reverse();
+  const body = $("logBody");
+  if(!log.length){ body.innerHTML = '<div class="empty">No scans yet at this booth.</div>'; return; }
+  body.innerHTML = "";
+  log.forEach(e=>{
+    const b = document.createElement("button"); b.textContent = "Remove";
+    b.onclick = ()=>{
+      if(confirm("Remove "+(e.name||e.email)+"? This person will be able to use this booth again.")){
+        setLog(getLog().filter(x=>!(x.key===e.key && x.ts===e.ts))); updateCount(); renderLog();
+      }
+    };
+    body.append(makeRow(e.name||e.email, fmtTime(e.ts)+(e.src==="manual"?" (typed)":"")+" · "+e.email, b));
+  });
+}
 $("btnLog").onclick = ()=>{ renderLog(); open("logSheet"); };
 $("logClose").onclick = ()=>close("logSheet");
 $("btnUndo").onclick = ()=>{
-  const log = getLog();
-  if(!log.length) return;
+  const log = getLog(); if(!log.length) return;
   const last = log[log.length-1];
-  if(confirm("Undo the last scan?\n"+(last.name?last.name+" · ":"")+last.id)){
-    log.pop(); setLog(log); updateCount(); renderLog();
-  }
+  if(confirm("Undo the last scan?\n"+(last.name||last.email))){ log.pop(); setLog(log); updateCount(); renderLog(); }
 };
 
-$("btnManual").onclick = ()=>{ $("manId").value=""; $("manName").value=""; open("manualSheet"); setTimeout(()=>$("manId").focus(),50); };
+/* manual entry */
+$("btnManual").onclick = ()=>{ $("manId").value=""; open("manualSheet"); setTimeout(()=>$("manId").focus(),50); };
 $("manualClose").onclick = ()=>close("manualSheet");
 $("manGo").onclick = ()=>{
-  const id = $("manId").value.trim().toUpperCase();
-  if(!id){ $("manId").focus(); return; }
+  const v = $("manId").value.trim();
+  if(!v){ $("manId").focus(); return; }
   close("manualSheet");
-  useCode({id, name:$("manName").value.trim()}, "manual");
+  useCode(lookup(v), "manual");
 };
 
-$("btnSettings").onclick = ()=>{
-  $("boothSel").value = booth; $("idPos").value = idPos; renderRosterInfo();
-  $("lastRaw").textContent = lastRawText ? lastRawText : "Nothing scanned yet.";
-  open("setSheet");
-};
-$("testQR").onclick = ()=>{
-  const p = parseCode(lastRawText);
-  $("lastRaw").textContent = lastRawText ? ("Raw: "+lastRawText+"\nID: "+(p?p.id:"?")+"  Name: "+(p?p.name:"?")) : "Nothing scanned yet.";
-  $("lastRaw").style.whiteSpace="pre-line";
-};
-$("setClose").onclick = ()=>{
-  idPos = $("idPos").value; store.set("idPos", idPos);
-  const nb = parseInt($("boothSel").value,10);
-  if(nb !== booth){
-    if(confirm("Switch this phone to Booth "+nb+"? Each booth keeps its own list on this phone.")) setBooth(nb);
-  }
-  close("setSheet");
-};
-/* ---------- review list (read only) ---------- */
+/* review (read only) */
 let revTab = "scanned";
 function renderReview(){
   const q = $("revSearch").value.trim().toUpperCase();
@@ -10553,27 +10552,20 @@ function renderReview(){
   $("revTitle").textContent = "Booth "+booth+" review";
   let items;
   if(revTab==="scanned"){
-    items = log.slice().reverse().map(e=>({id:e.id,name:e.name,sub:fmtFull(e.ts)+(e.src==="manual"?" (typed)":"")}));
+    items = log.slice().reverse().map(e=>({title:e.name||e.email, sub:subOf(e)+" · "+fmtFull(e.ts)+(e.src==="manual"?" (typed)":"")}));
   } else {
-    const used = new Set(log.map(e=>norm(e.id)));
-    items = Object.keys(roster).filter(k=>!used.has(k)).map(k=>({id:roster[k].id,name:roster[k].name,sub:"Not scanned"}))
-      .sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+    const used = new Set(log.map(e=>e.key));
+    items = Object.keys(roster).filter(k=>!used.has(k)).map(k=>({title:roster[k].name||roster[k].email, sub:subOf(roster[k])}))
+      .sort((a,b)=>a.title.localeCompare(b.title));
   }
   const total = items.length;
-  if(q) items = items.filter(i=>(i.id+" "+i.name).toUpperCase().includes(q));
+  if(q) items = items.filter(i=>(i.title+" "+i.sub).toUpperCase().includes(q));
   const of = hasRoster ? " of "+rosterSize()+" employees" : "";
   $("revCount").textContent = revTab==="scanned"
     ? log.length+" scanned"+of+(q? " · showing "+items.length : "")
     : total+" not yet scanned"+(q? " · showing "+items.length : "");
   if(!items.length){ body.innerHTML = '<div class="empty">'+(q?"No matches.":(revTab==="scanned"?"No scans yet at this booth.":"Everyone on the list has been scanned."))+'</div>'; return; }
-  items.forEach((it,i)=>{
-    const row = document.createElement("div"); row.className="row";
-    const l = document.createElement("div");
-    l.innerHTML = '<div class="n"></div><div class="t"></div>';
-    l.children[0].textContent = (it.name? it.name+" · ":"")+it.id;
-    l.children[1].textContent = it.sub;
-    row.append(l); body.append(row);
-  });
+  items.forEach(it=>body.append(makeRow(it.title, it.sub)));
 }
 $("btnReview").onclick = ()=>{ revTab="scanned"; $("revSearch").value=""; renderReview(); open("reviewSheet"); };
 $("revClose").onclick = ()=>close("reviewSheet");
@@ -10581,45 +10573,56 @@ $("tabScanned").onclick = ()=>{ revTab="scanned"; renderReview(); };
 $("tabLeft").onclick = ()=>{ revTab="left"; renderReview(); };
 $("revSearch").oninput = renderReview;
 
-/* ---------- view master list (read only) ---------- */
+/* view master list (read only) */
 function renderRosterView(){
   const q = $("rosterSearch").value.trim().toUpperCase();
   const body = $("rosterBody"); body.innerHTML = "";
-  const used = new Set(getLog().map(e=>norm(e.id)));
-  let items = Object.keys(roster).map(k=>({k, id:roster[k].id, name:roster[k].name}))
-    .sort((a,b)=>(a.name||"~").localeCompare(b.name||"~")||a.id.localeCompare(b.id));
+  const used = new Set(getLog().map(e=>e.key));
+  let items = Object.keys(roster).map(k=>roster[k]).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));
   const total = items.length;
-  if(q) items = items.filter(i=>(i.id+" "+i.name).toUpperCase().includes(q));
+  if(q) items = items.filter(p=>(p.name+" "+p.empId+" "+p.email).toUpperCase().includes(q));
   $("rosterCount").textContent = total ? (total+" employees"+(q? " · showing "+items.length : "")+" · "+used.size+" used at Booth "+booth) : "";
   if(!total){ body.innerHTML = '<div class="empty">No master list loaded on this phone.</div>'; return; }
   if(!items.length){ body.innerHTML = '<div class="empty">No matches.</div>'; return; }
-  items.forEach(it=>{
-    const row = document.createElement("div"); row.className="row";
-    const l = document.createElement("div");
-    l.innerHTML = '<div class="n"></div><div class="t"></div>';
-    l.children[0].textContent = it.name || "(no name)";
-    l.children[1].textContent = "ID "+it.id;
-    const tag = document.createElement("div"); tag.className="t";
-    tag.textContent = used.has(it.k) ? "Used" : "";
-    row.append(l, tag); body.append(row);
+  items.forEach(p=>{
+    const tag = document.createElement("div"); tag.className = "t"; tag.textContent = used.has(p.email) ? "Used" : "";
+    body.append(makeRow(p.name||p.email, subOf(p), tag));
   });
 }
 $("btnRosterView").onclick = ()=>{ $("rosterSearch").value=""; renderRosterView(); open("rosterSheet"); };
 $("rosterClose").onclick = ()=>close("rosterSheet");
 $("rosterSearch").oninput = renderRosterView;
 
+/* load list */
 $("btnRosterFile").onclick = ()=>$("rosterFile").click();
 $("rosterFile").onchange = e=>{
   const f = e.target.files[0]; if(!f) return;
   const rd = new FileReader();
-  rd.onload = ()=>{ saveRoster(parseRosterText(String(rd.result))); e.target.value=""; };
+  rd.onload = ()=>{ saveRoster(parseRoster(String(rd.result).replace(/^\uFEFF/,""))); e.target.value=""; };
   rd.readAsText(f);
 };
 $("btnRosterPaste").onclick = ()=>{ $("pasteBox").value=""; open("pasteSheet"); };
 $("pasteClose").onclick = ()=>close("pasteSheet");
-$("pasteGo").onclick = ()=>{ if(saveRoster(parseRosterText($("pasteBox").value))) close("pasteSheet"); };
+$("pasteGo").onclick = ()=>{ if(saveRoster(parseRoster($("pasteBox").value))) close("pasteSheet"); };
 $("btnRosterClear").onclick = ()=>{
-  if(rosterSize() && confirm("Remove the master list from this phone? Scan logs are kept.")){ roster={}; store.set("roster",{}); updateCount(); renderRosterInfo(); }
+  if(rosterSize() && confirm("Remove the master list from this phone? Scan logs are kept.")){ roster={}; store.set("roster2",{}); updateCount(); renderRosterInfo(); }
+};
+
+/* settings */
+$("btnSettings").onclick = ()=>{
+  $("boothSel").value = booth; renderRosterInfo();
+  $("lastRaw").textContent = lastRawText ? lastRawText : "Nothing scanned yet.";
+  open("setSheet");
+};
+$("testQR").onclick = ()=>{
+  if(!lastRawText){ $("lastRaw").textContent = "Nothing scanned yet."; return; }
+  const r = lookup(lastRawText);
+  $("lastRaw").textContent = "QR text: "+lastRawText+"\nMatch: "+(r && r.person ? (r.person.name+" ("+r.person.email+")") : "not on master list");
+};
+$("setClose").onclick = ()=>{
+  const nb = parseInt($("boothSel").value,10);
+  if(nb !== booth && confirm("Switch this phone to Booth "+nb+"? Each booth keeps its own list on this phone.")) setBooth(nb);
+  close("setSheet");
 };
 $("btnReset").onclick = ()=>{
   if(confirm("Delete ALL scans for Booth "+booth+" on this phone? Export the CSV first. This cannot be undone.")){
@@ -10627,12 +10630,12 @@ $("btnReset").onclick = ()=>{
   }
 };
 
-/* ---------- export ---------- */
+/* export */
 $("btnExport").onclick = async ()=>{
   const log = getLog();
   const q = s => '"'+String(s==null?"":s).replace(/"/g,'""')+'"';
-  let csv = "booth,employee_id,name,scanned_at,method\r\n";
-  log.forEach(e=>{ csv += [booth,q(e.id),q(e.name),q(fmtFull(e.ts)),e.src].join(",")+"\r\n"; });
+  let csv = "booth,email,employee_id,name,scanned_at,method\r\n";
+  log.forEach(e=>{ csv += [booth,q(e.email),q(e.empId),q(e.name),q(fmtFull(e.ts)),e.src].join(",")+"\r\n"; });
   const name = "booth"+booth+"_scans.csv";
   const file = new File([csv], name, {type:"text/csv"});
   try{
@@ -10643,7 +10646,7 @@ $("btnExport").onclick = async ()=>{
   document.body.append(a); a.click(); a.remove();
 };
 
-/* ---------- init ---------- */
+/* init */
 (function init(){
   const grid = $("boothGrid"), sel = $("boothSel");
   for(let n=1;n<=6;n++){
