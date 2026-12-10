@@ -31,6 +31,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 video{width:100%;height:100%;object-fit:cover}
 .frame{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .frame i{width:64%;aspect-ratio:1;border:3px solid rgba(255,255,255,.85);border-radius:22px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.camBtn{position:absolute;top:10px;right:10px;z-index:2;padding:9px 12px;font-size:14px;background:rgba(15,20,25,.75);color:#fff;border:1px solid rgba(255,255,255,.35)}
 .camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);line-height:1.4}
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
 nav button{padding:16px 8px}
@@ -75,6 +76,7 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
   <video id="video" playsinline muted></video>
   <div class="frame"><i></i></div>
   <div class="camMsg" id="camMsg">Starting camera…</div>
+  <button id="btnCam" class="camBtn">⟳ Reset camera</button>
 </div>
 
 <nav>
@@ -131,6 +133,7 @@ input,select{font:inherit;color:var(--text);background:var(--panel);border:1px s
     </div>
     <div class="field"><button id="testQR">Show what the last scanned QR contained</button>
       <div class="note" id="lastRaw" style="white-space:pre-line">Nothing scanned yet.</div></div>
+    <div class="field"><button id="btnReload">Reload app (keeps all data)</button></div>
     <div class="field"><button class="danger" id="btnReset">Clear this booth's data…</button></div>
     <p class="note">The QR code must contain the employee's email address. Tip: export the CSV before and after the event as a backup. Data lives only on this phone.</p>
   </div>
@@ -10442,9 +10445,25 @@ function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p);}catch(e){} 
 
 /* ---------- camera + scan loop ---------- */
 const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d", {willReadFrequently:true});
-let stream = null, lastTick = 0;
+let stream = null, lastTick = 0, loopOn = false, starting = false, lastVideoTime = -1, lastProgress = 0, wl = null;
 
+async function keepAwake(){
+  try{
+    if("wakeLock" in navigator && !wl){
+      wl = await navigator.wakeLock.request("screen");
+      wl.addEventListener("release", ()=>{ wl = null; });
+    }
+  }catch(e){ wl = null; }
+}
+function stopCamera(){
+  try{ if(stream) stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+  stream = null;
+  try{ video.srcObject = null; }catch(e){}
+}
 async function startCamera(){
+  if(starting) return;
+  starting = true;
+  stopCamera();
   $("camMsg").classList.remove("hidden");
   $("camMsg").textContent = "Starting camera…";
   try{
@@ -10453,14 +10472,36 @@ async function startCamera(){
     video.srcObject = stream;
     await video.play();
     $("camMsg").classList.add("hidden");
-    requestAnimationFrame(tick);
+    stream.getVideoTracks().forEach(tr=>{
+      tr.onended = ()=>{ setTimeout(startCamera, 300); };
+      tr.onmute = ()=>{ setTimeout(()=>{ if(tr.muted) startCamera(); }, 2000); };
+    });
+    lastVideoTime = -1; lastProgress = performance.now();
+    keepAwake();
+    if(!loopOn){ loopOn = true; requestAnimationFrame(tick); }
   }catch(e){
-    $("camMsg").innerHTML = "Camera is not available.<br>Allow camera access for this app, or use <b>Type ID</b>.";
+    $("camMsg").innerHTML = "Camera is not available.<br>Allow camera access for this app, then tap <b>Reset camera</b>, or use <b>Type ID</b>.";
+  }finally{
+    starting = false;
   }
 }
+/* come back to the app: restart the camera fresh */
 document.addEventListener("visibilitychange", ()=>{
-  if(document.visibilityState==="visible" && booth && (!stream || !stream.active)) startCamera();
+  if(document.visibilityState === "visible" && booth) startCamera();
+  else wl = null;
 });
+window.addEventListener("pageshow", ()=>{ if(booth) startCamera(); });
+/* watchdog: if the picture stops moving, restart the camera automatically */
+setInterval(()=>{
+  if(!booth || document.visibilityState !== "visible" || starting) return;
+  const tr = stream && stream.getVideoTracks()[0];
+  if(!tr || tr.readyState !== "live"){ startCamera(); return; }
+  if(video.paused){ video.play().catch(()=>{}); }
+  if(video.currentTime !== lastVideoTime){ lastVideoTime = video.currentTime; lastProgress = performance.now(); }
+  else if(performance.now() - lastProgress > 4000){ startCamera(); }
+  keepAwake();
+}, 2000);
+$("btnCam").onclick = ()=>{ startCamera(); };
 
 function tick(now){
   requestAnimationFrame(tick);
@@ -10624,6 +10665,7 @@ $("setClose").onclick = ()=>{
   if(nb !== booth && confirm("Switch this phone to Booth "+nb+"? Each booth keeps its own list on this phone.")) setBooth(nb);
   close("setSheet");
 };
+$("btnReload").onclick = ()=>{ location.reload(); };
 $("btnReset").onclick = ()=>{
   if(confirm("Delete ALL scans for Booth "+booth+" on this phone? Export the CSV first. This cannot be undone.")){
     setLog([]); updateCount(); alert("Booth "+booth+" cleared.");
